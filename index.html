@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BET POISSON V4</title>
+    <style>
+        :root {
+            --primary: #FF0000;
+            --bg: #FFFFFF;
+            --text: #333333;
+            --gray: #f4f4f4;
+            --verde: #2ecc71;
+            --amarillo: #f1c40f;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding-bottom: 70px;
+        }
+
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .tab-content { display: none; padding: 15px; }
+        .active-tab { display: block; }
+
+        /* Botones */
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .btn-clear { background-color: #333; margin-top: 20px; }
+
+        /* Formulario y Selectores */
+        select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        /* Gráficos Circulares */
+        .grid-charts {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .chart-container {
+            text-align: center;
+            padding: 10px;
+            border: 1px solid #eee;
+            border-radius: 10px;
+        }
+
+        .circle-svg {
+            width: 80px;
+            height: 80px;
+            transform: rotate(-90deg);
+        }
+
+        .circle-bg { fill: none; stroke: #eee; stroke-width: 8; }
+        .circle-progress {
+            fill: none;
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dasharray 0.5s ease;
+        }
+
+        /* Menú Inferior */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            background: #fff;
+            display: flex;
+            border-top: 1px solid #ddd;
+            height: 60px;
+        }
+
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            font-size: 0.8rem;
+            color: #666;
+            cursor: pointer;
+        }
+
+        .nav-item.active { color: var(--primary); font-weight: bold; }
+
+        /* Cupones */
+        .coupon-section {
+            border-left: 5px solid var(--primary);
+            background: var(--gray);
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+
+        .league-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+
+<header>FÚTBOL PREDICCIÓN V4</header>
+
+<!-- PESTAÑA 1: CALCULADORA -->
+<div id="tab1" class="tab-content active-tab">
+    <select id="selLiga" onchange="actualizarEquipos()"><option value="">Seleccionar Liga</option></select>
+    <div style="display: flex; gap: 10px;">
+        <select id="selLocal"><option value="">Local</option></select>
+        <select id="selVisita"><option value="">Visitante</option></select>
+    </div>
+    <button onclick="calcularPrediccion()">CALCULAR PREDICCIÓN</button>
+
+    <div id="resultados" style="display:none;">
+        <div class="grid-charts" id="chartsContainer"></div>
+        <div id="topResultados" style="margin-top:20px; font-weight:bold;"></div>
+        <button onclick="importarACupones()">IMPORTAR A CUPONES LISTOS</button>
+    </div>
+</div>
+
+<!-- PESTAÑA 2: LIGAS -->
+<div id="tab2" class="tab-content">
+    <h3>Cargar Tablas Soccerstats</h3>
+    <div id="listaLigasCarga"></div>
+    <div id="modalCarga" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:white; z-index:2000; padding:20px; box-sizing:border-box;">
+        <h4 id="nombreLigaCarga"></h4>
+        <textarea id="txtTablaLocal" placeholder="Pegar Tabla FULLTIME LOCAL aquí..."></textarea>
+        <textarea id="txtTablaVisita" placeholder="Pegar Tabla FULLTIME VISITANTE aquí..."></textarea>
+        <button onclick="guardarTablas()">GUARDAR DATOS</button>
+        <button class="btn-clear" onclick="cerrarCarga()">CANCELAR</button>
+    </div>
+    <button class="btn-clear" onclick="limpiarTodo()">LIMPIAR TODOS LOS DATOS</button>
+</div>
+
+<!-- PESTAÑA 3: CUPONES -->
+<div id="tab3" class="tab-content">
+    <div id="cuponesContenedor"></div>
+</div>
+
+<!-- PESTAÑA 4: FILTROS -->
+<div id="tab4" class="tab-content">
+    <h3>Filtros de Mercado</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <button onclick="filtrar('FULLTIME')">1X2</button>
+        <button onclick="filtrar('OVER05')">OVER 0.5</button>
+        <button onclick="filtrar('LOCALMARCA')">LOCAL MARCA</button>
+        <button onclick="filtrar('VISITAMARCA')">VISITA MARCA</button>
+        <button onclick="filtrar('BTTS')">BTTS SÍ</button>
+        <button onclick="filtrar('EXACTO')">MARCADORES</button>
+    </div>
+    <div id="filtroResultados" style="margin-top:20px;"></div>
+</div>
+
+<nav class="bottom-nav">
+    <div class="nav-item active" onclick="showTab(1)">Predicción</div>
+    <div class="nav-item" onclick="showTab(2)">Ligas</div>
+    <div class="nav-item" onclick="showTab(3)">Cupones</div>
+    <div class="nav-item" onclick="showTab(4)">Filtros</div>
+</nav>
+
+<script>
+    // LISTA DE LIGAS CON BANDERAS
+    const LIGAS = [
+        {id: 1, pais: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nombre: "Premier League"}, {id: 2, pais: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nombre: "Championship"},
+        {id: 3, pais: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nombre: "League One"}, {id: 4, pais: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nombre: "League Two"},
+        {id: 5, pais: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", nombre: "National League"}, {id: 6, pais: "🇪🇸", nombre: "LaLiga"},
+        {id: 7, pais: "🇪🇸", nombre: "LaLiga2"}, {id: 8, pais: "🇮🇹", nombre: "Serie A"},
+        {id: 9, pais: "🇮🇹", nombre: "Serie B"}, {id: 10, pais: "🇩🇪", nombre: "Bundesliga"},
+        {id: 11, pais: "🇩🇪", nombre: "2. Bundesliga"}, {id: 12, pais: "🇫🇷", nombre: "Ligue 1"},
+        {id: 13, pais: "🇫🇷", nombre: "Ligue 2"}, {id: 14, pais: "🇫🇷", nombre: "National"},
+        {id: 15, pais: "🇳🇱", nombre: "Eredivisie"}, {id: 16, pais: "🇳🇱", nombre: "Eerste Divisie"},
+        {id: 17, pais: "🇵🇹", nombre: "Primeira Liga"}, {id: 18, pais: "🇧🇪", nombre: "Pro League"},
+        {id: 19, pais: "🇧🇪", nombre: "Challenger Pro League"}, {id: 20, pais: "🇹🇷", nombre: "Süper Lig"},
+        {id: 21, pais: "🇷🇺", nombre: "Russian Premier"}, {id: 22, pais: "🇺🇦", nombre: "Ukrainian Premier"},
+        {id: 23, pais: "🇺🇦", nombre: "Ukrainian First"}, {id: 24, pais: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", nombre: "Premiership"},
+        {id: 25, pais: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", nombre: "Championship SCO"}, {id: 26, pais: "🇸🇪", nombre: "Allsvenskan"},
+        {id: 27, pais: "🇸🇪", nombre: "Superettan"}, {id: 28, pais: "🇳🇴", nombre: "Eliteserien"},
+        {id: 29, pais: "🇩🇰", nombre: "Superliga DNK"}, {id: 30, pais: "🇩🇰", nombre: "1st Division DNK"},
+        {id: 31, pais: "🇵🇱", nombre: "Ekstraklasa"}, {id: 32, pais: "🇨🇿", nombre: "Czech First League"},
+        {id: 33, pais: "🇨🇿", nombre: "FNL"}, {id: 34, pais: "🇷🇴", nombre: "Liga I"},
+        {id: 35, pais: "🇷🇸", nombre: "Serbian SuperLiga"}, {id: 36, pais: "🇷🇸", nombre: "Prva Liga"},
+        {id: 37, pais: "🇭🇷", nombre: "HNL"}, {id: 38, pais: "🇭🇷", nombre: "Prva NL"},
+        {id: 39, pais: "🇬🇷", nombre: "Super League GRE"}, {id: 40, pais: "🇨🇭", nombre: "Super League SUI"},
+        {id: 41, pais: "🇨🇭", nombre: "Challenge League"}, {id: 42, pais: "🇦🇹", nombre: "Austrian Bundesliga"},
+        {id: 43, pais: "🇦🇹", nombre: "2. Liga AUT"}, {id: 44, pais: "🇧🇷", nombre: "Brasileirão A"},
+        {id: 45, pais: "🇧🇷", nombre: "Brasileirão B"}, {id: 46, pais: "🇦🇷", nombre: "Liga Profesional"},
+        {id: 47, pais: "🇺🇾", nombre: "Primera División URU"}, {id: 48, pais: "🇵🇾", nombre: "División Profesional PY"},
+        {id: 49, pais: "🇨🇱", nombre: "Primera División CHI"}, {id: 50, pais: "🇨🇱", nombre: "Primera B CHI"},
+        {id: 51, pais: "🇨🇴", nombre: "Categoría Primera A"}, {id: 52, pais: "🇨🇴", nombre: "Primera B COL"},
+        {id: 53, pais: "🇵🇪", nombre: "Liga 1 PER"}, {id: 54, pais: "🇪🇨", nombre: "LigaPro Serie A"},
+        {id: 55, pais: "🇪🇨", nombre: "Serie B ECU"}, {id: 56, pais: "🇧🇴", nombre: "División Profesional BOL"},
+        {id: 57, pais: "🇲🇽", nombre: "Liga MX"}, {id: 58, pais: "🇲🇽", nombre: "Liga Expansión MX"},
+        {id: 59, pais: "🇺🇸", nombre: "MLS"}, {id: 60, pais: "🇯🇵", nombre: "J1 League"},
+        {id: 61, pais: "🇯🇵", nombre: "J2 League"}, {id: 62, pais: "🇰🇷", nombre: "K League 1"},
+        {id: 63, pais: "🇸🇦", nombre: "Saudi Pro League"}, {id: 64, pais: "🇮🇪", nombre: "Irish Premier"},
+        {id: 65, pais: "🇮🇸", nombre: "Úrvalsdeild"}
+    ];
+
+    let db = JSON.parse(localStorage.getItem('futbolDB')) || {};
+    let ligaSeleccionadaActual = null;
+
+    // INICIALIZACIÓN
+    function init() {
+        const selLiga = document.getElementById('selLiga');
+        const listaCarga = document.getElementById('listaLigasCarga');
+        
+        LIGAS.forEach(liga => {
+            selLiga.innerHTML += `<option value="${liga.id}">${liga.pais} ${liga.nombre}</option>`;
+            listaCarga.innerHTML += `
+                <div class="league-item">
+                    <span>${liga.pais} ${liga.nombre}</span>
+                    <button style="width:auto; padding:5px 10px;" onclick="abrirCarga(${liga.id})">CARGAR TABLAS</button>
+                </div>`;
+        });
+    }
+
+    function showTab(n) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active-tab'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.getElementById('tab' + n).classList.add('active-tab');
+        document.querySelectorAll('.nav-item')[n-1].classList.add('active');
+        if(n === 3) renderizarCupones();
+    }
+
+    // CARGA DE DATOS
+    function abrirCarga(id) {
+        ligaSeleccionadaActual = id;
+        const liga = LIGAS.find(l => l.id === id);
+        document.getElementById('nombreLigaCarga').innerText = "Cargando: " + liga.nombre;
+        document.getElementById('modalCarga').style.display = 'block';
+    }
+
+    function cerrarCarga() { document.getElementById('modalCarga').style.display = 'none'; }
+
+    function guardarTablas() {
+        const txtL = document.getElementById('txtTablaLocal').value;
+        const txtV = document.getElementById('txtTablaVisita').value;
+        
+        if(!txtL || !txtV) return alert("Pega ambas tablas");
+
+        db[ligaSeleccionadaActual] = {
+            local: procesarTabla(txtL),
+            visita: procesarTabla(txtV)
+        };
+
+        localStorage.setItem('futbolDB', JSON.stringify(db));
+        alert("Tablas guardadas");
+        cerrarCarga();
+    }
+
+    function procesarTabla(texto) {
+        const lineas = texto.trim().split('\n');
+        let equipos = [];
+        lineas.forEach(linea => {
+            const cols = linea.split('\t');
+            if(cols.length >= 8) {
+                equipos.push({
+                    nombre: cols[1].trim(),
+                    pj: parseInt(cols[2]),
+                    gf: parseInt(cols[6]),
+                    gc: parseInt(cols[7])
+                });
+            }
+        });
+        return equipos;
+    }
+
+    function actualizarEquipos() {
+        const id = document.getElementById('selLiga').value;
+        const selL = document.getElementById('selLocal');
+        const selV = document.getElementById('selVisita');
+        selL.innerHTML = '<option value="">Local</option>';
+        selV.innerHTML = '<option value="">Visitante</option>';
+
+        if(db[id]) {
+            db[id].local.forEach(e => selL.innerHTML += `<option value="${e.nombre}">${e.nombre}</option>`);
+            db[id].visita.forEach(e => selV.innerHTML += `<option value="${e.nombre}">${e.nombre}</option>`);
+        }
+    }
+
+    // CÁLCULOS POISSON
+    function factorialize(num) { return (num <= 1) ? 1 : num * factorialize(num - 1); }
+    function poisson(k, lambda) { return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorialize(k); }
+
+    function calcularPrediccion() {
+        const idLiga = document.getElementById('selLiga').value;
+        const nomL = document.getElementById('selLocal').value;
+        const nomV = document.getElementById('selVisita').value;
+
+        if(!db[idLiga] || !nomL || !nomV) return alert("Selecciona liga y equipos");
+
+        const ligaL = db[idLiga].local;
+        const ligaV = db[idLiga].visita;
+
+        const promLigaL_GF = ligaL.reduce((a,b) => a + (b.gf/b.pj), 0) / ligaL.length;
+        const promLigaL_GC = ligaL.reduce((a,b) => a + (b.gc/b.pj), 0) / ligaL.length;
+        const promLigaV_GF = ligaV.reduce((a,b) => a + (b.gf/b.pj), 0) / ligaV.length;
+        const promLigaV_GC = ligaV.reduce((a,b) => a + (b.gc/b.pj), 0) / ligaV.length;
+
+        const el = ligaL.find(e => e.nombre === nomL);
+        const ev = ligaV.find(e => e.nombre === nomV);
+
+        const fuerzaAtqL = (el.gf / el.pj) / promLigaL_GF;
+        const fuerzaDefL = (el.gc / el.pj) / promLigaL_GC;
+        const fuerzaAtqV = (ev.gf / ev.pj) / promLigaV_GF;
+        const fuerzaDefV = (ev.gc / ev.pj) / promLigaV_GC;
+
+        const lambdaL = fuerzaAtqL * fuerzaDefV * promLigaL_GF;
+        const lambdaV = fuerzaAtqV * fuerzaDefL * promLigaV_GF;
+
+        renderizarGraficos(lambdaL, lambdaV);
+    }
+
+    function renderizarGraficos(l1, l2) {
+        document.getElementById('resultados').style.display = 'block';
+        const container = document.getElementById('chartsContainer');
+        container.innerHTML = '';
+
+        let probMatriz = [];
+        let winL = 0, draw = 0, winV = 0;
+        let bttsSi = 0, bttsNo = 0;
+        let over05 = 0;
+
+        for(let i=0; i<6; i++) {
+            for(let j=0; j<6; j++) {
+                let p = poisson(i, l1) * poisson(j, l2);
+                probMatriz.push({score: `${i}-${j}`, p: p});
+                if(i > j) winL += p;
+                else if(i === j) draw += p;
+                else winV += p;
+                if(i > 0 && j > 0) bttsSi += p;
+                if(i+j > 0.5) over05 += p;
+            }
+        }
+
+        // Normalizar 1X2 al 100%
+        let total1X2 = winL + draw + winV;
+        const items = [
+            {label: "Gana Local", p: (winL/total1X2)*100},
+            {label: "Empate", p: (draw/total1X2)*100},
+            {label: "Gana Visita", p: (winV/total1X2)*100},
+            {label: "Over 0.5", p: over05*100},
+            {label: "BTTS Si", p: bttsSi*100}
+        ];
+
+        items.forEach(item => {
+            const color = item.p >= 60 ? 'var(--verde)' : 'var(--amarillo)';
+            const offset = 251 - (251 * item.p / 100);
+            container.innerHTML += `
+                <div class="chart-container">
+                    <svg class="circle-svg">
+                        <circle class="circle-bg" cx="40" cy="40" r="35"></circle>
+                        <circle class="circle-progress" cx="40" cy="40" r="35" 
+                            style="stroke:${color}; stroke-dasharray: 251; stroke-dashoffset: ${offset}"></circle>
+                    </svg>
+                    <div>${item.label}</div>
+                    <strong>${item.p.toFixed(1)}%</strong>
+                </div>`;
+        });
+
+        // Top 5 Marcadores
+        probMatriz.sort((a,b) => b.p - a.p);
+        let topTxt = "TOP 5 RESULTADOS:<br>";
+        probMatriz.slice(0, 5).forEach(m => {
+            topTxt += `${m.score} (${(m.p*100).toFixed(1)}%)<br>`;
+        });
+        document.getElementById('topResultados').innerHTML = topTxt;
+    }
+
+    function limpiarTodo() {
+        if(confirm("¿Borrar todos los datos de la app?")) {
+            localStorage.removeItem('futbolDB');
+            db = {};
+            location.reload();
+        }
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
